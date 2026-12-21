@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pailstack — your whole backend in one S3 bucket</title>
+  <meta name="description" content="pailstack turns one S3-compatible bucket into your database, cache, auth store, file storage and event bus. Zero-dependency TypeScript for Node.js 26.">
+  <meta property="og:title" content="pailstack — your whole backend in one S3 bucket">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://michaellocher.github.io/pailstack/">
+  <meta property="og:image" content="https://michaellocher.github.io/pailstack/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://michaellocher.github.io/pailstack/">
+  <meta property="og:description" content="One S3-compatible bucket as your database, auth store, file storage and event bus. Zero runtime dependencies.">
+  <meta name="theme-color" content="#070a12">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap bar-inner">
+      <a class="logo" href="#"><i></i>pailstack</a>
+      <nav aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#performance">Performance</a>
+        <a href="#start">Get started</a>
+      </nav>
+      <div class="bar-right">
+        <a class="btn" href="https://github.com/michaellocher/pailstack">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <span class="tag"><b></b>Node.js 26 · TypeScript · Apache-2.0</span>
+      <h1>Your whole backend.<br>In <em>one S3 bucket.</em></h1>
+      <p class="lead">Database, auth, files and events on any S3-compatible storage. Scale your app, not your infrastructure: run as many replicas as you like.</p>
+      <div class="cta">
+        <a class="btn p" href="#start">Get started</a>
+        <a class="btn" href="#how">How it works</a>
+      </div>
+    </section>
+
+    <section class="topo wrap" aria-label="Topology: replicas sharing one bucket">
+      <div class="nodes">
+        <div class="node"><span class="name">api-7f9c</span><span class="m">api</span><b>● ready</b></div>
+        <div class="node"><span class="name">api-2b41</span><span class="m">api</span><b>● ready</b></div>
+        <div class="node"><span class="name">api-91dd</span><span class="m">api</span><b>● ready</b></div>
+        <div class="node"><span class="name">worker-a0e3</span><span class="m">worker</span><b>● leader</b></div>
+      </div>
+      <div class="links" aria-hidden="true">
+        <svg viewBox="0 0 120 220" preserveAspectRatio="none"><g><path d="M0 28 C60 28 60 110 120 110"/><path d="M0 84 C60 84 60 110 120 110"/><path d="M0 140 C60 140 60 110 120 110"/><path d="M0 196 C60 196 60 110 120 110"/></g></svg>
+      </div>
+      <div class="bucket">
+        <h4>s3://prod-eu</h4>
+        <p>the only stateful component</p>
+        <div class="chips"><span>documents</span><span>transactions</span><span>sessions</span><span>event logs</span><span>files</span></div>
+      </div>
+    </section>
+
+    <section class="nums wrap" aria-label="Key numbers">
+      <div><strong>0</strong><small>runtime dependencies</small></div>
+      <div><strong>0</strong><small>databases to run</small></div>
+      <div><strong>15</strong><small>storage checks in pailstack doctor</small></div>
+      <div><strong>1</strong><small>bucket to back up</small></div>
+    </section>
+
+    <section id="features" class="wrap sec">
+      <p class="kicker">Features</p>
+      <h2>Everything a backend needs. Built in.</h2>
+      <div class="grid">
+        <article><h3>Documents &amp; queries</h3><p>Schemas, compound and unique indexes, ranges, filters.</p></article>
+        <article><h3>Transactions</h3><p>Atomic and serializable across documents, safe across crashes.</p></article>
+        <article><h3>Read cache &amp; packs</h3><p>Hot reads from memory, big scans in a few requests.</p></article>
+        <article><h3>Auth</h3><p>Passwords, sessions, TOTP two-factor and OIDC login.</p></article>
+        <article><h3>Files &amp; events</h3><p>Uploads of any size, event logs with durable consumers.</p></article>
+        <article><h3>Ops-ready HTTP</h3><p>REST with ETags, rate limits, probes, graceful shutdown.</p></article>
+      </div>
+    </section>
+
+    <section id="how" class="wrap sec split">
+      <div>
+        <p class="kicker">How it works</p>
+        <h2>Two HTTP headers do the heavy lifting.</h2>
+        <p class="body"><code>If-None-Match: *</code> writes only if nothing is there. <code>If-Match</code> writes only if nothing changed. Uniqueness, locks and serializable transactions all build on these two.</p>
+      </div>
+      <figure class="code">
+        <figcaption><span>transfer.ts</span></figcaption>
+<pre><code><span class="k">const</span> db = <span class="k">new</span> Database(store);
+<span class="k">const</span> accounts = db.collection&lt;Account&gt;(<span class="s">'accounts'</span>);
+
+<span class="k">await</span> db.transaction(<span class="k">async</span> (tx) =&gt; {
+  <span class="k">const</span> from = <span class="k">await</span> tx.require(accounts, a);
+  <span class="k">const</span> to = <span class="k">await</span> tx.require(accounts, b);
+  <span class="k">await</span> tx.replace(accounts, a, debit(from.data, <span class="n">500</span>));
+  <span class="k">await</span> tx.replace(accounts, b, credit(to.data, <span class="n">500</span>));
+});</code></pre>
+      </figure>
+    </section>
+
+    <section id="performance" class="wrap sec">
+      <p class="kicker">Performance</p>
+      <h2>Fast where object storage is slow.</h2>
+      <div class="perf" role="table" aria-label="Benchmark over a real network: one request each compared with pailstack">
+        <div class="pr ph" role="row"><span role="columnheader">workload</span><span role="columnheader">one request each</span><span role="columnheader">with pailstack</span></div>
+        <div class="pr" role="row"><span role="cell">read a document by id</span><span role="cell">162/s, 24 ms each</span><span role="cell"><b>693,000/s</b> from memory</span></div>
+        <div class="pr" role="row"><span role="cell">scan 2,000 documents</span><span role="cell">2.3 s</span><span role="cell"><b>0.32 s</b> with a pack</span></div>
+        <div class="pr" role="row"><span role="cell">8 writers, one document</span><span role="cell">37/s, 82% conflicts</span><span role="cell"><b>196/s</b> combined</span></div>
+      </div>
+      <p class="fine">Measured with <code>npm run bench</code> from a laptop against an S3 gateway on a VPS 21 ms away, 8 workers. Writes, transactions and unique checks always go to the bucket; cached reads see other replicas' writes within about a second.</p>
+    </section>
+
+    <section id="verified" class="wrap sec split rev">
+      <div class="panel" aria-label="pailstack doctor output">
+        <div class="ph"><span>$ pailstack doctor · Versity S3 Gateway</span><b>● all checks passed</b></div>
+        <div class="row"><i></i>PUT create-only (If-None-Match: *)<span>ok</span></div>
+        <div class="row"><i></i>PUT If-Match rejects stale ETag<span>ok</span></div>
+        <div class="row"><i></i>10 concurrent create-only PUTs: exactly one wins<span>ok</span></div>
+        <div class="row"><i></i>PUT signed 20 minutes ago is rejected<span>ok</span></div>
+        <div class="row"><i></i>LIST reports the current ETag after an overwrite<span>ok</span></div>
+        <div class="row more">+ 10 more checks<span>ok</span></div>
+      </div>
+      <div>
+        <p class="kicker">Storage</p>
+        <h2>Your bucket. Your region. Verified.</h2>
+        <p class="body">No SDK, any S3-compatible storage: self-hosted or an EU provider. <code>pailstack doctor</code> checks your bucket before you go live. Tested with Versity, SeaweedFS and RustFS; run it against AWS or any EU provider before you switch.</p>
+      </div>
+    </section>
+
+    <section id="fit" class="wrap sec">
+      <p class="kicker">Fit</p>
+      <h2>Know when to use it.</h2>
+      <div class="fit">
+        <div class="yes"><h3>Great for</h3><ul>
+          <li>Read-heavy apps and APIs</li>
+          <li>Teams that don't want to run a database</li>
+          <li>Self-hosted and EU-only deployments</li>
+          <li>Many small services on one storage platform</li>
+        </ul></div>
+        <div class="no"><h3>Not for</h3><ul>
+          <li>Heavy analytics (export to DuckDB instead)</li>
+          <li>Many replicas writing the same document</li>
+          <li>Storage without conditional writes</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <section id="start" class="wrap sec">
+      <p class="kicker">Get started</p>
+      <h2>Running in a minute.</h2>
+      <div class="term">
+<pre><code><span class="p">$</span> npm install --allow-git=root github:michaellocher/pailstack
+<span class="p">$</span> npx pailstack init --create-bucket    <span class="c"># reads S3_* from the environment</span>
+<span class="p">$</span> npx pailstack doctor                  <span class="c"># checks your storage</span></code></pre>
+      </div>
+      <p class="fine">Requires Node.js 26. npm 12 installs from git only with <code>--allow-git</code>. The <a href="https://github.com/michaellocher/pailstack#readme">README</a> has the full guide and an example app to try.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <a class="logo" href="#"><i></i>pailstack</a>
+    <nav class="foot-links" aria-label="Footer">
+      <span>v0.1.0</span>
+      <a href="https://github.com/michaellocher/pailstack/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/michaellocher/pailstack/blob/main/LICENSE">Apache-2.0</a>
+    </nav>
+  </footer>
+</body>
+</html>

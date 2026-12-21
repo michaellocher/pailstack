@@ -1,0 +1,9 @@
+node_modules/
+.env
+dist/
+*.tgz
+# Node diagnostic reports contain the full process environment (secrets)
+report.*.json
+.DS_Store
+*.cpuprofile
+*.heapsnapshot

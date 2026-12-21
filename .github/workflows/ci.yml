@@ -1,0 +1,49 @@
+# check: lint, typecheck, tests with coverage gate, build.
+# s3: pailstack doctor and the storage contract tests against a real S3 gateway.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  s3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Start the local S3 gateway (Versity, see compose.yaml)
+        run: npm run s3:up
+      - run: cp .env.example .env
+      - run: npm run cli -- init --create-bucket
+      - run: npm run cli -- doctor
+      - run: npm run test:s3
+      - name: Stop the gateway
+        if: always()
+        run: npm run s3:down

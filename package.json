@@ -1,0 +1,53 @@
+{
+  "name": "pailstack",
+  "version": "0.1.0",
+  "description": "Minimal app framework for Node.js 26 using one S3-compatible bucket as its only backend",
+  "type": "module",
+  "license": "Apache-2.0",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "pailstack": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env examples/todo/server.ts",
+    "start": "node --env-file-if-exists=.env examples/todo/server.ts",
+    "cli": "node --env-file-if-exists=.env src/cli.ts",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "typecheck": "tsc",
+    "s3:up": "docker compose -p pailstack up -d",
+    "s3:down": "docker compose -p pailstack down",
+    "bench": "node --env-file=.env scripts/bench.ts",
+    "profile": "node scripts/profile.ts",
+    "test:s3": "node --env-file=.env --test --test-reporter=spec test/store.test.ts",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-include=\"examples/**\" --test-coverage-exclude=\"examples/todo/server.ts\" --test-coverage-include-all --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 --test \"test/**/*.test.ts\"",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "prepack": "npm run build",
+    "check": "biome ci . && npm run typecheck && npm run test:coverage && npm run build",
+    "lint": "biome check .",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

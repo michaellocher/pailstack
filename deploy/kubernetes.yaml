@@ -1,0 +1,108 @@
+# Example deployment for the todo app. Adjust image, namespace, resources and the S3 endpoint.
+# No volumes and no database: the bucket is the only state, so the root filesystem is read-only.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: todo-s3
+type: Opaque
+stringData:
+  access-key-id: CHANGE_ME
+  secret-access-key: CHANGE_ME
+  admin-token: CHANGE_ME_TO_64_HEX_CHARS # openssl rand -hex 32
+  write-token: CHANGE_ME_TO_64_HEX_CHARS # openssl rand -hex 32
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo
+  labels: { app: todo }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: todo }
+  template:
+    metadata:
+      labels: { app: todo }
+    spec:
+      # drainDelay (5 s) + shutdownTimeout (20 s) must fit into this.
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: registry.example.com/todo:0.1.0
+          ports:
+            - { name: http, containerPort: 3000 }
+          env:
+            - { name: S3_ENDPOINT, value: "https://fsn1.your-objectstorage.com" }
+            - { name: S3_REGION, value: "fsn1" }
+            - { name: S3_BUCKET, value: "todo-production" }
+            - { name: S3_FORCE_PATH_STYLE, value: "true" }
+            # Mounted secrets are re-read every 60 s, so key rotation needs no restart.
+            - { name: S3_ACCESS_KEY_ID_FILE, value: /run/secrets/s3/access-key-id }
+            - { name: S3_SECRET_ACCESS_KEY_FILE, value: /run/secrets/s3/secret-access-key }
+            # App tokens as files too, so they don't show up in the pod's environment (read at startup).
+            - { name: ADMIN_TOKEN_FILE, value: /run/secrets/app/admin-token }
+            - { name: WRITE_TOKEN_FILE, value: /run/secrets/app/write-token }
+            # One replica refreshes the packs per round (under a lock); 0 disables.
+            - { name: PACK_INTERVAL_MINUTES, value: "60" }
+            # Behind one ingress hop: rate limits and logs see the client, not the ingress.
+            - { name: TRUST_PROXY, value: "1" }
+            - { name: LOG_LEVEL, value: info }
+            - { name: CORS_ORIGINS, value: "" }
+          volumeMounts:
+            - { name: s3-credentials, mountPath: /run/secrets/s3, readOnly: true }
+            - { name: app-tokens, mountPath: /run/secrets/app, readOnly: true }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: s3-credentials
+          secret:
+            secretName: todo-s3
+            items:
+              - { key: access-key-id, path: access-key-id }
+              - { key: secret-access-key, path: secret-access-key }
+        - name: app-tokens
+          secret:
+            secretName: todo-s3
+            items:
+              - { key: admin-token, path: admin-token }
+              - { key: write-token, path: write-token }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo
+spec:
+  selector: { app: todo }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: todo
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: todo }

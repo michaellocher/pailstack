@@ -1,0 +1,31 @@
+# Local development: S3 backend (always) and the example app container (profile "app").
+#   npm run s3:up                                          # S3 only
+#   docker compose -p pailstack --profile app up --build     # S3 + app on :3000
+# Ephemeral on purpose: no volumes.
+services:
+  # Versity S3 Gateway (Apache-2.0, single Go binary). Chosen because it passes `pailstack doctor`
+  # and the full ObjectStore contract suite, including concurrent conditional writes.
+  # --keep-alive: without it every request opens a new connection (real S3 keeps them open).
+  s3:
+    image: versity/versitygw:v1.12.0
+    command: ["--access", "pailstack", "--secret", "pailstack-secret", "--keep-alive", "posix", "/tmp"]
+    ports: ["9000:7070"]
+
+  app:
+    profiles: [app]
+    build: .
+    depends_on: [s3]
+    ports: ["3000:3000"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      S3_ENDPOINT: http://s3:7070
+      S3_BUCKET: pailstack-dev
+      S3_ACCESS_KEY_ID: pailstack
+      S3_SECRET_ACCESS_KEY: pailstack-secret
+      LOG_LEVEL: debug
+      DRAIN_DELAY_MS: "0"
+      # Taken from your shell; unset means read-only API / admin disabled.
+      WRITE_TOKEN: ${WRITE_TOKEN:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
